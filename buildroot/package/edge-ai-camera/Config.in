@@ -1,0 +1,16 @@
+config BR2_PACKAGE_EDGE_AI_CAMERA
+	bool "edge-ai-camera (RK3588 V4L2/MPP/RGA/RKNN pipeline app)"
+	depends on BR2_aarch64
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_TSLIB
+	help
+	  构建 edgecam 业务程序（V4L2 采集 -> RKMPP H.265 硬解 -> RGA 双路分流 ->
+	  DRM 显示 / RKNN 多核 YOLOv5 推理），并安装到 /usr/bin/edgecam。
+
+	  运行期依赖（需在 BSP 中提供，通常来自 Rockchip vendor Buildroot）：
+	    - librknnrt.so（RKNN Runtime >= 1.5.0，建议 1.5.0/1.6.0）
+	    - librockchip_mpp.so（RKMPP）
+	    - librga.so（librga，支持 im2d API）
+	    - libdrm.so
+	  可选：yolov5s_rk3588.rknn 放入 model/ 目录，本包会安装到
+	  /usr/share/edgecam/。

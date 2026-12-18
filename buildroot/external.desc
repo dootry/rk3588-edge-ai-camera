@@ -1,0 +1,2 @@
+name: EDGECAM
+desc: RK3588 Edge AI Camera BSP (edgecam app, out-of-tree GP7101/GX-touch drivers, rootfs overlay)

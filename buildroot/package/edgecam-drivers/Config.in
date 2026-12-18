@@ -1,0 +1,10 @@
+config BR2_PACKAGE_EDGECAM_DRIVERS
+	bool "edgecam out-of-tree kernel drivers"
+	depends on BR2_LINUX_KERNEL
+	help
+	  编译并安装 RK3588 边缘 AI 摄像头项目的板级内核模块：
+	    - gp7101_bl.ko : GP7101 I2C PWM 背光驱动（compatible = "gp7101-backlight"）
+	    - gx_touch.ko  : GT911 兼容触摸 I2C 驱动（compatible = "edgecam,gx-touch"）
+
+	  模块源码位于 BR2_EXTERNAL 上一级目录的 linux/drivers/。
+	  安装路径：/lib/modules/<kernel-version>/extra/。

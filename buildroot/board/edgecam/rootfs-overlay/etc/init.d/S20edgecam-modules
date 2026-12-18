@@ -1,0 +1,35 @@
+#!/bin/sh
+#
+# S20edgecam-modules：加载板级外设驱动模块（GP7101 背光、GX 触摸）
+# 由 Buildroot 的 edgecam-drivers 包安装到 /lib/modules/$(uname -r)/extra/
+#
+# 若模块已内建（=y）或设备树节点尚未就绪导致 defer，可重复 modprobe（-b 忽略失败）。
+
+load_one() {
+	mod="$1"
+	if modprobe "$mod" 2>/dev/null; then
+		echo "edgecam-modules: loaded $mod"
+	else
+		# 不存在时静默跳过（例如模块被内建或被裁剪）
+		if [ -f "/lib/modules/$(uname -r)/extra/${mod}.ko" ] || \
+		   find /lib/modules/"$(uname -r)" -name "${mod}.ko*" 2>/dev/null | grep -q .; then
+			echo "edgecam-modules: WARN failed to load $mod" >&2
+		fi
+	fi
+}
+
+case "$1" in
+	start)
+		load_one gp7101_bl
+		load_one gx_touch
+		;;
+	stop)
+		;;
+	restart)
+		;;
+	*)
+		echo "Usage: $0 {start|restart|stop}"
+		exit 1
+		;;
+esac
+exit 0

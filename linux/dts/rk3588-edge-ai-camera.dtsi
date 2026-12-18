@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * RK3588 边缘 AI 摄像头系统 —— 板级外设设备树片段
+ *
+ * 包含内容：
+ *   1. I2C 总线上的 GP7101 背光（0x58）与 GT911 兼容触摸（0x5d）
+ *   2. MIPI DSI 面板节点骨架（backlight 指向 GP7101，800x480@60 参考时序）
+ *
+ * 使用方式（任选其一）：
+ *   A. 在板级 dts 末尾 #include "rk3588-edge-ai-camera.dtsi"，并在板级 Makefile 的 dtb
+ *      规则中加入 -I 本目录；（推荐，Rockchip SDK 板级 dts 通常直接 include 子 dtsi）
+ *   B. 将本文件内容合并进板级 dts，把下列占位资源改成原理图实际值：
+ *
+ *  ★ 必须按实际原理图/屏幕规格核对的占位项：
+ *      - 触摸/背光所在的 I2C 控制器：本文件用 &i2c4（若为 i2c1/i2c5 等请整体替换）
+ *      - 触摸的中断/复位 GPIO：RK_PB0 / RK_PB1 属 gpio0；屏复位/使能 GPIO 属 gpio1
+ *      - 屏分辨率/时序：hactive/vactive/porch/clock-frequency
+ *      - panel-init-sequence：由屏幕模组厂提供
+ *      - DSI 节点标签与显示路由（&dsi / dsi dphy / vop）沿用 SDK 参考板配置
+ */
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+
+/* ============================ I2C：背光 + 触摸 ============================ */
+/*
+ * 若板级 dts 中该 I2C 总线尚未启用 pinctrl，请补上类似：
+ *   pinctrl-names = "default";
+ *   pinctrl-0 = <&i2c4m2_xfer>;   // 引脚组以实际原理图为准
+ * 若 SDK 板级 dts 已配置 &i2c4，则保留其原配置，仅合并以下子节点即可。
+ */
+&i2c4 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	/* GP7101：I2C 转 8 位 PWM 背光控制器，7 位地址 0x58 */
+	gp7101_backlight: backlight@58 {
+		compatible = "gp7101-backlight";
+		reg = <0x58>;
+		max-brightness-levels = <255>;
+		default-brightness-level = <128>;
+		status = "okay";
+	};
+
+	/* 触摸：GT911（或兼容），7 位地址 0x5d 或 0x14（由复位时 INT 电平决定） */
+	gx_touch: touch@5d {
+		compatible = "edgecam,gx-touch";
+		reg = <0x5d>;
+		/* INT 接 GPIO0_B0，低电平/下降沿有效；同时作为复位时的地址选择脚 */
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PB0 IRQ_TYPE_LEVEL_LOW>;
+		irq-gpios = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
+		/* RST 接 GPIO0_B1，低电平复位（GPIO_ACTIVE_LOW 表示逻辑 1 为复位有效） */
+		reset-gpios = <&gpio0 RK_PB1 GPIO_ACTIVE_LOW>;
+		/* 与显示分辨率一致（旋转由 RGA 完成，触摸坐标保持屏幕物理坐标） */
+		touchscreen-size-x = <800>;
+		touchscreen-size-y = <480>;
+		/* 若屏为竖装/镜像，按需打开：
+		 * touchscreen-swapped-x-y;
+		 * touchscreen-inverted-x;
+		 * touchscreen-inverted-y;
+		 */
+		status = "okay";
+	};
+};
+
+/* ============================ MIPI DSI 面板 ============================ */
+/*
+ * &dsi 标签对应 RK3588 vendor 6.1 内核 rk3588s.dtsi 中的 dsi@fde20000；
+ * 若 SDK 中标签为 &dsi0，请替换。DSI PHY / VOP 路由配置沿用 SDK 参考板
+ * （如 &dsi_dphy0、&vp0 等），下面只补充 panel 子节点。
+ */
+&dsi {
+	status = "okay";
+
+	panel@0 {
+		compatible = "simple-panel-dsi";
+		reg = <0>;
+		/* 背光由 GP7101 驱动节点提供：关闭背光/调亮度会走本驱动 */
+		backlight = <&gp7101_backlight>;
+
+		/* 屏复位与使能 GPIO（按原理图修改，低有效复位） */
+		reset-gpios = <&gpio1 RK_PB0 GPIO_ACTIVE_LOW>;
+		enable-gpios = <&gpio1 RK_PB1 GPIO_ACTIVE_HIGH>;
+
+		/* 屏供电 regulator（按主板实际 regulator 标签填写；无则删除本行） */
+		/* power-supply = <&vcc3v3_lcd0_n>; */
+
+		dsi,flags = <(MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
+			      MIPI_DSI_MODE_LPM)>;
+		dsi,format = <MIPI_DSI_FMT_RGB888>;
+		dsi,lanes = <4>;
+
+		reset-delay-ms = <20>;
+		init-delay-ms = <20>;
+		enable-delay-ms = <120>;
+		prepare-delay-ms = <120>;
+		unprepare-delay-ms = <120>;
+		disable-delay-ms = <20>;
+
+		/*
+		 * 屏厂初始化/退出序列（格式：数据类型 延时 长度 数据...，十六进制）。
+		 * 请从屏幕模组规格书/FAE 获取后填入，例如：
+		 * panel-init-sequence = [
+		 *     29 00 04 B9 F1 12 83
+		 *     29 00 02 B1 20
+		 *     ...
+		 * ];
+		 * panel-exit-sequence = [
+		 *     05 78 01 28
+		 *     05 00 01 10
+		 * ];
+		 */
+
+		display-timings {
+			native-mode = <&timing0>;
+			/* 800x480@60 参考时序：务必按屏规格书重新计算/核对 */
+			timing0: timing0 {
+				clock-frequency = <33000000>;
+				hactive = <800>;
+				vactive = <480>;
+				hback-porch = <40>;
+				hfront-porch = <40>;
+				hsync-len = <10>;
+				vback-porch = <13>;
+				vfront-porch = <13>;
+				vsync-len = <4>;
+				hsync-active = <0>;
+				vsync-active = <0>;
+				de-active = <0>;
+				pixelclk-active = <0>;
+			};
+		};
+
+		ports {
+			panel_in_dsi: port {
+				endpoint {
+					remote-endpoint = <&dsi_out_panel>;
+				};
+			};
+		};
+	};
+
+	ports {
+		dsi_out_panel: port@1 {
+			reg = <1>;
+			remote-endpoint = <&panel_in_dsi>;
+		};
+	};
+};
+
+/*
+ * 注意：如果板级 dts 中原有 pwm-backlight 节点（通常标签为 &backlight），
+ * 请将其 status 设为 "disabled"，避免与 GP7101 背光设备同时存在产生混淆：
+ *   &backlight { status = "disabled"; };
+ */

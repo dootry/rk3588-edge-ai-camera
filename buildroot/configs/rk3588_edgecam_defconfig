@@ -1,0 +1,47 @@
+# RK3588 Edge AI Camera —— Buildroot defconfig（应用与根文件系统部分）
+#
+# 重要说明：
+#   本仓库的 Buildroot 外部树只负责「业务应用 + 板级外设驱动 + rootfs overlay」。
+#   RK3588 能启动还依赖 Rockchip vendor Buildroot SDK 中的内核 6.1（含 MIPI DSI 面板、
+#   V4L2/ISP、RKNPU 内核驱动）、U-Boot、RKNN Runtime / RKMPP / librga 软件包。
+#
+# 推荐用法（详见 docs/02-build-and-bringup.md）：
+#   1. 在 Rockchip vendor buildroot SDK 中执行 make rockchip_rk3588_defconfig
+#   2. make BR2_EXTERNAL=<repo>/buildroot menuconfig
+#        -> External options -> 勾选 edgecam out-of-tree kernel drivers / edge-ai-camera
+#      并把 Root filesystem overlay 指向 board/edgecam/rootfs-overlay
+#   3. make
+#   也可以把本文件中的配置项追加到 vendor .config 后执行 make olddefconfig。
+#
+# 若从零开始构建一个「纯应用根文件系统」（内核/引导由 SDK 单独编译）：
+#   make BR2_EXTERNAL=<repo>/buildroot rk3588_edgecam_defconfig && make
+
+BR2_aarch64=y
+BR2_cortex_a76_a55=y
+
+# 工具链：使用 Buildroot 内部 glibc 工具链（需 C++17）；若 vendor SDK 使用外部预编译
+# 工具链，请保留 vendor 的 BR2_TOOLCHAIN_EXTERNAL* 配置，删除下面几行。
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+
+BR2_TARGET_GENERIC_HOSTNAME="rk3588-edgecam"
+BR2_TARGET_GENERIC_ISSUE="RK3588 Edge AI Camera"
+BR2_INIT_BUSYBOX=y
+BR2_TARGET_GENERIC_ROOT_PASSWD=""
+
+# 根文件系统（ext4，Rockchip SDK 会由它生成 rootfs.img / sdcard 镜像）
+BR2_TARGET_ROOTFS_EXT2=y
+BR2_TARGET_ROOTFS_EXT2_4=y
+BR2_TARGET_ROOTFS_EXT2_SIZE="512M"
+
+# 板级 overlay 与 post-build
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_EDGECAM_PATH)/board/edgecam/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_EDGECAM_PATH)/board/edgecam/post-build.sh"
+
+# 应用依赖
+BR2_PACKAGE_LIBDRM=y
+BR2_PACKAGE_TSLIB=y
+
+# 本仓库 external tree 提供的两个包
+BR2_PACKAGE_EDGECAM_DRIVERS=y
+BR2_PACKAGE_EDGE_AI_CAMERA=y

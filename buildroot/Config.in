@@ -1,0 +1,2 @@
+source "$BR2_EXTERNAL_EDGECAM_PATH/package/edgecam-drivers/Config.in"
+source "$BR2_EXTERNAL_EDGECAM_PATH/package/edge-ai-camera/Config.in"

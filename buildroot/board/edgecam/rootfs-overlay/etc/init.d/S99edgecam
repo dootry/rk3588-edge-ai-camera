@@ -1,0 +1,43 @@
+#!/bin/sh
+#
+# S99edgecam：启动 / 停止 RK3588 边缘 AI 摄像头业务流水线
+#
+# 依赖（启动前确认）：
+#   - 内核模块已加载：gp7101_bl.ko、gx_touch.ko（可放在 /etc/init.d/S20edgecam-modules）
+#   - 背光/屏/触摸正常，V4L2 节点、DRM 节点、触摸 event 节点存在
+#   - /usr/share/edgecam/yolov5s_rk3588.rknn 已部署
+
+[ -f /etc/default/edgecam ] && . /etc/default/edgecam
+
+: "${EDGECAM_BIN:=/usr/bin/edgecam}"
+: "${EDGECAM_LOG:=/var/log/edgecam.log}"
+
+start() {
+	printf "Starting edgecam: "
+	# 若已有实例先结束
+	if [ -f /var/run/edgecam.pid ]; then
+		kill "$(cat /var/run/edgecam.pid)" 2>/dev/null || true
+		rm -f /var/run/edgecam.pid
+	fi
+	# shellcheck disable=SC2086
+	"$EDGECAM_BIN" $EDGECAM_ARGS >"$EDGECAM_LOG" 2>&1 &
+	echo $! > /var/run/edgecam.pid
+	echo "OK (pid $(cat /var/run/edgecam.pid), log $EDGECAM_LOG)"
+}
+
+stop() {
+	printf "Stopping edgecam: "
+	if [ -f /var/run/edgecam.pid ]; then
+		kill "$(cat /var/run/edgecam.pid)" 2>/dev/null || true
+		rm -f /var/run/edgecam.pid
+	fi
+	echo "OK"
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; sleep 1; start ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
+exit 0

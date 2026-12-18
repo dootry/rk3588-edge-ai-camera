@@ -1,0 +1,14 @@
+# edgecam 启动参数（被 /etc/init.d/S99edgecam 读取）
+# 按板卡实际设备节点调整：camera-dev、display-dev、touch-dev、model、分辨率等
+EDGECAM_BIN=/usr/bin/edgecam
+EDGECAM_LOG=/var/log/edgecam.log
+EDGECAM_ARGS="--mode hw \
+ --source stream \
+ --camera-dev /dev/video0 \
+ --display-dev /dev/dri/card0 \
+ --touch-dev /dev/input/event2 \
+ --model /usr/share/edgecam/yolov5s_rk3588.rknn \
+ --labels /usr/share/edgecam/coco_80.txt \
+ --npu-cores 3 \
+ --disp-w 800 --disp-h 480 \
+ --conf 0.25 --iou 0.45"

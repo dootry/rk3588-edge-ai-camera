@@ -1,0 +1,27 @@
+# 构建产物
+app/build/
+app/out/
+app/out_rot90/
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+*.order
+Module.symvers
+modules.order
+.tmp_versions/
+__pycache__/
+*.pyc
+
+# 模型与转换中间产物（体积大，按 docs/05 自行生成）
+model/*.rknn
+model/*.onnx
+snapshot/
+*.bmp
+
+# 编辑器/系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
